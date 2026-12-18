@@ -41,8 +41,8 @@ public abstract class AbstractBaseManager extends BaseManager {
     public void doRequest(String other) {
         baseReq.setToken( UrlManger.getTOKEN());
         baseReq.setRandom(getRandom());
-        String code = APKInfo.getInstance().getVersionCode();
-        baseReq.setVersion(code);
+        int code = APKInfo.getInstance().getVersionCode();
+        baseReq.setVersion(""+code);
         BaseNetSource source = new BaseNetSource();
         Retrofit retrofit = source.getRetrofit(new  UrlManger());
         request(retrofit, other);

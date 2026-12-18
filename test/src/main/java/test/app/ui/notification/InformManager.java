@@ -446,14 +446,14 @@ public class InformManager {
 
     //启动一个通知
     private void show(int NotifyId, Notification notification, int badgeCount) {
+        notificationManager.notify(NotifyId, notification);
         if (badgeCount >= 0) {
             //角标属于附加功能，厂商适配失败时仍继续发送通知。
-            try {
-                BadgeUtil.setBadgeNotification(notification, badgeCount);
-            } catch (Exception e) {
-                Logx.d("InformManager", "设置角标失败：" + e.getMessage());
-            }
+            BadgeUtile.setBadgeNum(context, badgeCount);
         }
+    }
+
+    public void showNow(int NotifyId, Notification notification) {
         notificationManager.notify(NotifyId, notification);
     }
 

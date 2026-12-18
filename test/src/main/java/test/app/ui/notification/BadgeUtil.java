@@ -25,7 +25,7 @@ import java.lang.reflect.Method;
 import sj.mblog.Logx;
 
 
-/**
+/**旧的要废弃
  * Created by Administrator on 2017/8/1.
  */
 
