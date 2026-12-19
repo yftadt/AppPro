@@ -64,4 +64,6 @@ public class BaseApplication extends Application {
         super.onConfigurationChanged(newConfig);
         android.os.Process.killProcess(android.os.Process.myPid());
     }*/
+    public void updateXmBadge() {
+    }
 }

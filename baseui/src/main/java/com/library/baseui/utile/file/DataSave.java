@@ -29,6 +29,7 @@ public class DataSave {
 	public static String MANUFACTURE_TYPE = "manufacturer_type";
 	//是否支持角标
 	public static String MANUFACTURE_BADGE = "manufacturer_badge";
+	public static String notice_badge = "notice_badge";//通知的角标
 
 	/** 保存数据 */
 	public static void stringSave(String name, Object value) {

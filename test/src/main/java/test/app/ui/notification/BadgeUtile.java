@@ -12,7 +12,11 @@ import android.text.TextUtils;
 import android.util.Log;
 
 
+import com.library.baseui.activity.BaseApplication;
 import com.library.baseui.utile.app.APKInfo;
+import com.library.baseui.utile.app.ActivityCycle;
+import com.library.baseui.utile.file.DataSave;
+import com.library.baseui.utile.other.NumberUtile;
 
 import java.lang.reflect.Field;
 
@@ -175,18 +179,97 @@ public final class BadgeUtile {
         if (badgeNum < 0) {
             return;
         }
-        InformManager manager = InformManager.getInstance(context);
-        if (badgeNum == 0) {
-            setBadgeManufacturer(context, null, 0);
-            manager.clearNotifyId(99);
+        APKInfo apkInfo = APKInfo.getInstance();
+        String manufacturer = apkInfo.getManufacturer();
+        if (manufacturer == null) {
             return;
         }
-        Notification notification = getNotification(manager, context, badgeNum);
-        boolean isShow = setBadgeManufacturer(context, notification, badgeNum);
-        if (isShow) {
-            notification.when = System.currentTimeMillis();
-            manager.showNow(99, notification);
+
+        if (badgeNum == 0) {
+            setDel(manufacturer, context);
+        } else {
+            setUpdate(manufacturer, context, badgeNum);
         }
+    }
+
+    //只更新小米
+    public static void setUpdateToXM() {
+        if (badgeNumNow <= 0) {
+            return;
+        }
+        APKInfo apkInfo = APKInfo.getInstance();
+        String manufacturer = apkInfo.getManufacturer();
+        //"xiaomi"  一定要在后台 发送通知才有用
+        //if ("xiaomi".equals(manufacturer)) {
+        setUpdate(manufacturer, BaseApplication.context, badgeNumNow);
+        // }
+    }
+
+    //小米专用
+    private static int xiaomiId = -1;
+    private static String badge_tag = "Badge";
+    //记录角标数
+    private static int badgeNumNow;
+
+    private static void setUpdate(String manufacturer, Context context, int badgeNum) {
+        badgeNumNow = badgeNum;
+        boolean isHomeBack = ActivityCycle.getInstance().isHomeBack();
+        if (!isHomeBack) {
+            return;
+        }
+        InformManager manager = InformManager.getInstance(context);
+        Notification notification = getNotification(manager, context, badgeNum);
+        boolean isShow = setBadgeManufacturer(manufacturer, context, notification, badgeNum);
+        switch (manufacturer) {
+            case "xiaomi":
+                if (isShow) {
+                    if (xiaomiId == -1) {
+                        String str = DataSave.stringGet(DataSave.notice_badge);
+                        xiaomiId = NumberUtile.getStringToInt(str, -2);
+                        if (xiaomiId < 0) {
+                            xiaomiId = (int) (System.currentTimeMillis() % Integer.MAX_VALUE);
+                        }
+                    }
+                    if (xiaomiId > 0) {
+                        manager.clearNotifyId(badge_tag, xiaomiId);
+                    }
+                    xiaomiId += 1;
+                    // xiaomiId = 99;
+                    notification.when = System.currentTimeMillis();
+                    manager.showNow(badge_tag, xiaomiId, notification);
+                    DataSave.stringSave(DataSave.notice_badge, xiaomiId);
+                }
+                break;
+            default:
+                if (isShow) {
+                    notification.when = System.currentTimeMillis();
+                    manager.showNow(badge_tag, 99, notification);
+                }
+                break;
+        }
+
+    }
+
+    private static void setDel(String manufacturer, Context context) {
+        badgeNumNow = 0;
+        InformManager manager = InformManager.getInstance(context);
+        switch (manufacturer) {
+            case "xiaomi":
+                if (xiaomiId == -1) {
+                    String str = DataSave.stringGet(DataSave.notice_badge);
+                    xiaomiId = NumberUtile.getStringToInt(str, -2);
+                }
+                if (xiaomiId > 0) {
+                    manager.clearNotifyId(badge_tag, xiaomiId);
+                }
+                break;
+            default:
+                //清零厂商接口设置的桌面角标。
+                setBadgeManufacturer(manufacturer, context, null, 0);
+                manager.clearNotifyId(badge_tag, 99);
+                break;
+        }
+
     }
 
     private static Notification getNotification(InformManager manage, Context context, int badgeNum) {
@@ -216,46 +299,37 @@ public final class BadgeUtile {
     /**
      * 按厂商设置角标
      */
-    private static boolean setBadgeManufacturer(Context context, @Nullable Notification notification,
+    private static boolean setBadgeManufacturer(String manufacturer, Context context, @Nullable Notification notification,
                                                 int badgeNum) {
-        if (badgeNum < 0) {
-            return false;
-        }
         boolean isOk = false;
-        APKInfo apkInfo = APKInfo.getInstance();
-        String manufacturer = apkInfo.getManufacturer();
         //先按制造商分发，再由各厂商方法判断旗下品牌。
-        try {
-            switch (manufacturer) {
-                case "huawei": //华为
-                    isOk = setHuawei(context, badgeNum);
-                    break;
-                case "honor": //荣耀
-                    isOk = setHonor(context, badgeNum);
-                    break;
-                case "xiaomi": //小米
-                    isOk = setXiaomi(notification, badgeNum);
-                    break;
-                case "oppo": //欧珀
-                    isOk = setOppo(context, notification, badgeNum);
-                    break;
-                case "vivo": //维沃
-                    isOk = setVivo(context, badgeNum);
-                    break;
-                case "meizu": //魅族
-                    isOk = setMeizu(context, badgeNum);
-                    break;
-                case "samsung": //三星
-                    isOk = setSamsung(context, notification, badgeNum);
-                    break;
-                default:
-                    isOk = setBadgeBrand(context, notification, badgeNum);
-                    break;
-            }
-        } catch (Exception e) {
-            //厂商接口缺失或权限不足时返回失败，不影响业务及后续通知发送。
-            Logx.d("BadgeUtile", manufacturer + " 设置角标失败：" + e.getMessage());
+        switch (manufacturer) {
+            case "huawei": //华为
+                isOk = setHuawei(context, badgeNum);
+                break;
+            case "honor": //荣耀
+                isOk = setHonor(context, badgeNum);
+                break;
+            case "xiaomi": //小米
+                isOk = setXiaomi(notification, badgeNum);
+                break;
+            case "oppo": //欧珀
+                isOk = setOppo(context, notification, badgeNum);
+                break;
+            case "vivo": //维沃
+                isOk = setVivo(context, badgeNum);
+                break;
+            case "meizu": //魅族
+                isOk = setMeizu(context, badgeNum);
+                break;
+            case "samsung": //三星
+                isOk = setSamsung(context, notification, badgeNum);
+                break;
+            default:
+                isOk = setBadgeBrand(context, notification, badgeNum);
+                break;
         }
+
         return isOk;
     }
 
@@ -292,6 +366,7 @@ public final class BadgeUtile {
                 isOk = setSamsung(context, notification, badgeNum);
                 break;
             default:
+                isOk = androidSys(notification, badgeNum);
                 break;
         }
         return isOk;
@@ -299,8 +374,17 @@ public final class BadgeUtile {
 
     //通过系统登记的启动组件获取桌面 Activity，兼容后续调整启动页或使用 activity-alias。
     private static ComponentName getLauncher(Context context) {
-        Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-        return intent == null ? null : intent.getComponent();
+        try {
+            ComponentName componentName = null;
+            Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+            if (intent != null) {
+                componentName = intent.getComponent();
+            }
+            return componentName;
+        } catch (Exception e) {
+            Logx.d("BadgeUtile", "获取桌面启动组件失败：" + e.getMessage());
+            return null;
+        }
     }
 
 
@@ -326,9 +410,8 @@ public final class BadgeUtile {
                 extras.putString("package", context.getPackageName());
                 extras.putString("class", launcher.getClassName());
                 extras.putInt("badgenumber", badgeNum);
-                context.getContentResolver().call(Uri.parse("content://com.huawei.android.launcher.settings/badge/"),
-                        "change_badge", null, extras);
-                isOk = true;
+                Uri uri = Uri.parse("content://com.huawei.android.launcher.settings/badge/");
+                isOk = call(context, uri, "change_badge", null, extras);
                 break;
         }
 
@@ -347,18 +430,22 @@ public final class BadgeUtile {
                     return false;
                 }
                 Uri uri = Uri.parse("content://com.hihonor.android.launcher.settings/badge/");
-                if (TextUtils.isEmpty(context.getContentResolver().getType(uri))) {
-                    uri = Uri.parse("content://com.huawei.android.launcher.settings/badge/");
+                try {
                     if (TextUtils.isEmpty(context.getContentResolver().getType(uri))) {
-                        return false;
+                        uri = Uri.parse("content://com.huawei.android.launcher.settings/badge/");
+                        if (TextUtils.isEmpty(context.getContentResolver().getType(uri))) {
+                            return false;
+                        }
                     }
+                } catch (Exception e) {
+                    Logx.d("BadgeUtile", "荣耀角标接口类型查询失败：" + e.getMessage());
+                    return false;
                 }
                 Bundle extras = new Bundle();
                 extras.putString("package", context.getPackageName());
                 extras.putString("class", launcher.getClassName());
                 extras.putInt("badgenumber", badgeNum);
-                context.getContentResolver().call(uri, "change_badge", null, extras);
-                isOk = true;
+                isOk = call(context, uri, "change_badge", null, extras);
                 break;
         }
         return isOk;
@@ -449,18 +536,23 @@ public final class BadgeUtile {
             return false;
         }
         //colorOs: 得到形如 "V14.0.1" / "V15.0.2" / "V12.1"
-        int colorOsMajorVersion = Integer.parseInt(colorOs.trim()
-                .replaceFirst("^[vV]", "").split("\\.")[0]);
+        int colorOsMajorVersion;
+        try {
+            colorOsMajorVersion = Integer.parseInt(colorOs.trim()
+                    .replaceFirst("^[vV]", "").split("\\.")[0]);
+        } catch (RuntimeException e) {
+            Logx.d("BadgeUtile", "ColorOS 版本解析失败：" + e.getMessage());
+            return false;
+        }
         if (colorOsMajorVersion < 16) {
             return false;
         }
         Bundle extras = new Bundle();
         extras.putInt("app_badge_count", badgeNum);
         Log.d("BadgeUtile", "set oplus badge count:" + badgeNum);
-        Bundle result = context.getContentResolver()
-                .call(Uri.parse("content://com.android.badge/badge"),
-                        "setAppBadgeCount", null, extras);
-        return result != null;
+        Uri uri = Uri.parse("content://com.android.badge/badge");
+        boolean isOk = callRes(context, uri, "setAppBadgeCount", null, extras);
+        return isOk;
     }
 
     private static boolean setVivo(Context context, int badgeNum) {
@@ -512,7 +604,13 @@ public final class BadgeUtile {
             return false;
         }
         String osVersion = APKInfo.getInstance().getSYSManufacturerUI("ro.vivo.os.version", "");
-        int osMajorVersion = Integer.parseInt(osVersion.trim().split("\\.")[0]);
+        int osMajorVersion;
+        try {
+            osMajorVersion = Integer.parseInt(osVersion.trim().split("\\.")[0]);
+        } catch (RuntimeException e) {
+            Logx.d("BadgeUtile", "Funtouch OS 版本解析失败：" + e.getMessage());
+            return false;
+        }
         if (osMajorVersion >= 12) {
             // 12.0 以上用新接口
             return setVivoOriginOS(context, badgeNum);
@@ -527,8 +625,13 @@ public final class BadgeUtile {
         intent.putExtra("notificationNum", badgeNum);
         //FLAG_RECEIVER_INCLUDE_BACKGROUND 为隐藏常量；Android 8.0 起旧广播需要此标志。
         intent.addFlags(0x01000000);
-        context.sendBroadcast(intent);
-        return true;
+        try {
+            context.sendBroadcast(intent);
+            return true;
+        } catch (Exception e) {
+            Logx.d("BadgeUtile", "Funtouch OS 角标广播发送失败：" + e.getMessage());
+            return false;
+        }
     }
 
     //海外： vos   2.0 以上支持新接口
@@ -538,7 +641,13 @@ public final class BadgeUtile {
             return false;
         }
         String osVersion = APKInfo.getInstance().getSYSManufacturerUI("ro.vivo.os.version", "");
-        int osMajorVersion = Integer.parseInt(osVersion.trim().split("\\.")[0]);
+        int osMajorVersion;
+        try {
+            osMajorVersion = Integer.parseInt(osVersion.trim().split("\\.")[0]);
+        } catch (RuntimeException e) {
+            Logx.d("BadgeUtile", "vivo vos 版本解析失败：" + e.getMessage());
+            return false;
+        }
         if (osMajorVersion >= 2) {
             // 2.0 以上用新接口
             return setVivoOriginOS(context, badgeNum);
@@ -552,8 +661,13 @@ public final class BadgeUtile {
         intent.putExtra("className", launcher.getClassName());
         intent.putExtra("notificationNum", badgeNum);
         intent.addFlags(0x01000000);
-        context.sendBroadcast(intent);
-        return true;
+        try {
+            context.sendBroadcast(intent);
+            return true;
+        } catch (Exception e) {
+            Logx.d("BadgeUtile", "vivo vos 角标广播发送失败：" + e.getMessage());
+            return false;
+        }
     }
 
     //是新接口
@@ -587,6 +701,9 @@ public final class BadgeUtile {
     }
 
     //必须要有通知
+    //点击应用图标后，会默认隐藏掉应用图标角标。重新显示有两种方式：
+    //① 发一条新的通知，其通知 ID 与之前发送的通知 ID 不重复。
+    //② 更新已发送通知的 messageCount 值。
     private static boolean setXiaomi(@Nullable Notification notification, int badgeNum) {
 
         boolean isOk = false;
@@ -629,16 +746,16 @@ public final class BadgeUtile {
         if (TextUtils.isEmpty(miuiVersion)) {
             return false;
         }
-        int miuiMajorVersion = Integer.parseInt(miuiVersion.replaceFirst("^[vV]", "").split("\\.")[0]);
-        if (miuiMajorVersion >= 12) {
-            //MIUI12及以后桌面应用角标适配方法:由于Google屏蔽了hideAPI的反射调用，因此MIUI12及以后可以使用notification.number
-            notification.number = badgeNum;
-            return true;
-        }
-        if (miuiMajorVersion < 6) {
-            return false;
-        }
         try {
+            int miuiMajorVersion = Integer.parseInt(miuiVersion.replaceFirst("^[vV]", "").split("\\.")[0]);
+            if (miuiMajorVersion >= 12) {
+                //MIUI12及以后桌面应用角标适配方法:由于Google屏蔽了hideAPI的反射调用，因此MIUI12及以后可以使用notification.number
+                notification.number = badgeNum;
+                return true;
+            }
+            if (miuiMajorVersion < 6) {
+                return false;
+            }
             Field field = notification.getClass().getDeclaredField("extraNotification");
             Object extra = field.get(notification);
             if (extra != null) {
@@ -681,10 +798,8 @@ public final class BadgeUtile {
                 extras.putString("package", context.getPackageName());
                 extras.putString("class", launcher.getClassName());
                 extras.putInt("badge_number", badgeNum);
-                context.getContentResolver().call(
-                        Uri.parse("content://com.meizu.flyme.launcher.app_extras/badge_extras"),
-                        "change_badge", null, extras);
-                isOk = true;
+                Uri uri = Uri.parse("content://com.meizu.flyme.launcher.app_extras/badge_extras");
+                isOk = call(context, uri, "change_badge", null, extras);
                 break;
         }
         return isOk;
@@ -710,6 +825,30 @@ public final class BadgeUtile {
                     }*/
                 }
                 break;
+        }
+        return isOk;
+    }
+
+    private static boolean call(Context context, Uri uri, String tag1, String tag2, Bundle extras) {
+        boolean isOk = false;
+        try {
+            context.getContentResolver().call(uri, tag1, tag2, extras);
+            isOk = true;
+        } catch (Exception e) {
+            Logx.d("BadgeUtile", "角标接口调用失败：" + e.getMessage());
+        }
+        return isOk;
+    }
+
+    private static boolean callRes(Context context, Uri uri, String tag1, String tag2, Bundle extras) {
+        boolean isOk = false;
+        try {
+            Bundle res = context.getContentResolver().call(uri, tag1, tag2, extras);
+            if (res != null) {
+                isOk = true;
+            }
+        } catch (Exception e) {
+            Logx.d("BadgeUtile", "角标接口调用失败：" + e.getMessage());
         }
         return isOk;
     }

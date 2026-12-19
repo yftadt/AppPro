@@ -453,8 +453,8 @@ public class InformManager {
         }
     }
 
-    public void showNow(int NotifyId, Notification notification) {
-        notificationManager.notify(NotifyId, notification);
+    public void showNow(String tag, int notifyId, Notification notification) {
+        notificationManager.notify(tag, notifyId, notification);
     }
 
     private Vibrator vibrator;
@@ -475,8 +475,8 @@ public class InformManager {
         notificationManager.cancel(tag, notifyId);
     }
 
-    public void clearNotifyId(int notifyId) {
-        notificationManager.cancel(notifyId);
+    public void clearNotifyId(String tag, int notifyId) {
+        notificationManager.cancel(tag, notifyId);
     }
 
     public void clearNotifyAll() {
